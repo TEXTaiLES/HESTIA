@@ -63,10 +63,8 @@ PERMISSIONS_SQL = """
 IMAGE_SELECT = """
     SELECT i.image_id, i.filename, i.width, i.height, i.channel_count, i.dtype, i.channel_names,
            i.georeferenced, i.size_bytes, i.created_at, i.created_by,
-           to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at,
            NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS created_by_name,
-           a.scene_id AS annotation_id,
-           to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS annotation_updated_at
+           a.scene_id AS annotation_id, a.updated_at AS annotation_updated_at
     FROM multispectral_images i
     LEFT JOIN annotations a ON a.multispectral_image_id = i.image_id AND a.kind = 'multispectral-mask'
     LEFT JOIN directus_users u ON u.id = i.created_by
@@ -75,8 +73,7 @@ IMAGE_SELECT = """
 ANNOTATED_IMAGE_SQL = """
     SELECT i.image_id, i.width, i.height, i.crs, i.transform,
            a.scene_id AS annotation_id, a.revision, a.annotation_metadata, a.mask_object_key, a.mask_dtype,
-           to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS annotation_created_at,
-           to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS annotation_updated_at
+           a.created_at AS annotation_created_at, a.updated_at AS annotation_updated_at
     FROM multispectral_images i
     LEFT JOIN annotations a ON a.multispectral_image_id = i.image_id AND a.kind = 'multispectral-mask'
     WHERE i.image_id = %s
@@ -85,6 +82,11 @@ ANNOTATED_IMAGE_SQL = """
 
 def api_error(status, code, message, details=None):
     return {'error': {'code': code, 'message': message, 'details': details or {}}}, status
+
+
+def _iso(value):
+    """A TIMESTAMPTZ as the ISO-8601 UTC string MulAn expects, e.g. 2026-08-25T14:10:00Z."""
+    return value.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if value else None
 
 
 def _image_to_json(row):
@@ -100,8 +102,8 @@ def _image_to_json(row):
         'georeferenced': row['georeferenced'],
         'size_bytes': row['size_bytes'],
         'has_annotation': row['annotation_id'] is not None,
-        'annotation_updated_at': row['annotation_updated_at'],
-        'created_at': row['created_at'],
+        'annotation_updated_at': _iso(row['annotation_updated_at']),
+        'created_at': _iso(row['created_at']),
         'created_by': (
             {'id': str(row['created_by']), 'display_name': row['created_by_name']}
             if row['created_by'] else None
@@ -358,8 +360,8 @@ class MsAnnotationResource(MulanResource):
                 'background_id': 0,
                 'ignore_id': None,
             },
-            'created_at': row['annotation_created_at'],
-            'updated_at': row['annotation_updated_at'],
+            'created_at': _iso(row['annotation_created_at']),
+            'updated_at': _iso(row['annotation_updated_at']),
             'package_url': f'{IMAGES_URL}/{image_id}/annotation/package',
         }, 200
 
@@ -480,7 +482,7 @@ class MsAnnotationResource(MulanResource):
                         details = {
                             'annotation_id': current['annotation_id'],
                             'revision': current['revision'],
-                            'updated_at': current['annotation_updated_at'],
+                            'updated_at': _iso(current['annotation_updated_at']),
                         }
                         if not overwrite:
                             return api_error(409, 'annotation_exists', 'This image already has an annotation.', details)

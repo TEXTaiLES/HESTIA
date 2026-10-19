@@ -14,6 +14,7 @@ import io
 import json
 import os
 import zipfile
+from datetime import datetime, timezone
 
 import pytest
 from rasterio.errors import RasterioIOError
@@ -33,6 +34,8 @@ OBJECT_KEY = f'{IMAGE_ID}/source.tif'
 MASK_KEY = f'{IMAGE_ID}/mask-0000.tif'
 CREATED_AT = '2026-08-25T14:10:00Z'
 UPDATED_AT = '2026-08-26T10:30:00Z'
+CREATED_DT = datetime(2026, 8, 25, 14, 10, tzinfo=timezone.utc)
+UPDATED_DT = datetime(2026, 8, 26, 10, 30, tzinfo=timezone.utc)
 TOKEN = 'session-token'
 ALL_CAPS = ('images_read', 'images_create', 'annotations_read', 'annotations_create', 'annotations_update')
 
@@ -117,7 +120,7 @@ def _image_row(**overrides):
         'channel_names': ['450nm', '550nm', '650nm', '750nm', '850nm'],
         'georeferenced': False,
         'size_bytes': 31457280,
-        'created_at': CREATED_AT,
+        'created_at': CREATED_DT,
         'created_by': MULAN_USER_ID,
         'created_by_name': 'Example User',
         'annotation_id': None,
@@ -154,8 +157,8 @@ def _with_annotation(**overrides):
         annotation_metadata={'format': 'mulan-semantic-segmentation', 'version': '1.0', 'classes': CLASSES},
         mask_object_key=MASK_KEY,
         mask_dtype='uint8',
-        annotation_created_at=CREATED_AT,
-        annotation_updated_at=UPDATED_AT,
+        annotation_created_at=CREATED_DT,
+        annotation_updated_at=UPDATED_DT,
     )
     row.update(overrides)
     return row
@@ -438,7 +441,7 @@ class TestList:
 
     # One row asserts the whole item contract MulAn's selection modal reads.
     def test_item_shape(self, cookie, mulan_db, mulan_session):
-        row = _image_row(annotation_id='ann-1', annotation_updated_at=UPDATED_AT)
+        row = _image_row(annotation_id='ann-1', annotation_updated_at=UPDATED_DT)
         _authed(mulan_db, mulan_session, fetchone=[{'total': 1}], fetchall=[[row]])
 
         body = cookie.get(URL).get_json()
