@@ -405,7 +405,7 @@ class MsAnnotationResource(MulanResource):
                     entries = archive.infolist()
                     if sorted(e.filename for e in entries) != ['annotations.json', 'mask.tif']:
                         return api_error(422, 'invalid_annotation_package',
-                                         'The ZIP must contain exactly maks.tif and annotations.json at its root.')
+                                         'The ZIP must contain exactly mask.tif and annotations.json at its root.')
                     if sum(e.file_size for e in entries) > MAX_PACKAGE_EXPANDED_BYTES:
                         return api_error(413, 'payload_too_large', 'The unpacked package is too large.')
                     with archive.open('mask.tif') as src, open(mask_path, 'wb') as dst:
