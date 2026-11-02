@@ -1,4 +1,5 @@
-# HESTIA Data Pipeline
+# HESTIA: Hub for Entry, Storage, and Textile Information Access 
+# Data Pipeline
 
 This project provides a Dockerized environment for a multi-modal data pipeline (HESTIA). It features an upload API with Kafka event streaming, Postgres persistence, MinIO (S3-compatible) storage, a Directus-based archive portal, and Swagger UI for documentation. The system handles binary files (Artifacts), structured data (Sensor Readings), and 3D textile models (GLB files).
 
