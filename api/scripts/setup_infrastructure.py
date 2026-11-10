@@ -222,6 +222,21 @@ def run_migrations():
         """)
         logger.info("Migration: sensor_alerts table ensured.")
 
+        # INDRA accepted ranges
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS sensor_ranges (
+                sensor_id   TEXT              NOT NULL,
+                metric      TEXT              NOT NULL,
+                min_value   DOUBLE PRECISION,
+                max_value   DOUBLE PRECISION,
+                updated_at  TIMESTAMPTZ       NOT NULL DEFAULT now(),
+                PRIMARY KEY (sensor_id, metric),
+                CHECK (min_value IS NOT NULL OR max_value IS NOT NULL),
+                CHECK (min_value IS NULL OR max_value IS NULL OR min_value <= max_value)
+            )
+        """)
+        logger.info("Migration: sensor_ranges table ensured.")
+
         conn.commit()
         cur.close()
         conn.close()

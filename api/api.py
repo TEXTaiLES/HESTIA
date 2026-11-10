@@ -8,7 +8,8 @@ import logging
 # Resources
 from resources.artifact import ArtifactResource, ArtifactItemResource, ArtifactAggregateResource
 from resources.sensor import SensorReadingResource
-from resources.sensor_alert import SensorAlertResource
+from resources.sensor_alert import SensorAlertResource, SensorAlertSummaryResource
+from resources.sensor_range import SensorRangeResource, SensorRangeItemResource
 from resources.robot import RobotImageResource
 from resources.reconstruction import ReconstructionResource
 from resources.annotation import AnnotationResource
@@ -60,6 +61,9 @@ api.add_resource(ArtifactItemResource, '/artifacts/<string:artifact_id>')
 api.add_resource(ArtifactAggregateResource, '/artefacts/<string:artifact_id>')
 api.add_resource(SensorReadingResource, '/sensor-readings')
 api.add_resource(SensorAlertResource, '/sensor-alerts')
+api.add_resource(SensorAlertSummaryResource, '/sensor-alerts/summary')
+api.add_resource(SensorRangeResource, '/sensor-ranges')
+api.add_resource(SensorRangeItemResource, '/sensor-ranges/<string:sensor_id>/<string:metric>')
 api.add_resource(RobotImageResource, '/robot-images')
 api.add_resource(ReconstructionResource, '/reconstructions')
 api.add_resource(AnnotationResource, '/annotations')

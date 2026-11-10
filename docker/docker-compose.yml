@@ -189,6 +189,28 @@ services:
     networks:
       - textailes
 
+  sensor_alert_consumer:
+    build:
+      context: ../api
+      dockerfile: Dockerfile.consumer
+    container_name: sensor_alert_consumer
+    command: ["python", "sensor_alert_consumer.py"]
+    environment:
+      - PG_HOST=postgres
+      - PG_PORT=5432
+      - PG_DB=${POSTGRES_DB}
+      - PG_USER=${POSTGRES_USER}
+      - PG_PASSWORD=${POSTGRES_PASSWORD}
+      - KAFKA_BROKER=kafka:29092
+      - SCHEMA_REGISTRY_URL=http://schema-registry:8081
+    restart: always
+    depends_on:
+      - kafka
+      - postgres
+      - schema-registry
+    networks:
+      - textailes
+
   directus:
     image: directus/directus:9.22.0
     container_name: directus

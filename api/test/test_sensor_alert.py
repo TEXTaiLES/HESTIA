@@ -186,3 +186,43 @@ class TestPost:
 
         assert r.status_code == 500
         mock_kafka.assert_not_called()
+
+
+class TestSummary:
+    SUMMARY_URL = f'{URL}/summary'
+    SUMMARY_DESCRIPTION = ROW_DESCRIPTION + [('count',), ('first_reading_timestamp',)]
+
+    def test_missing_header_returns_401(self, client):
+        assert client.get(self.SUMMARY_URL).status_code == 401
+
+    # One row per sensor and metric: the newest alert, with the group's count and first timestamp.
+    def test_groups_by_sensor_and_metric(self, client, auth_headers, mock_db):
+        older = (ALERT_ID, 'r', 'Other-Sensor', '2025-12-31T00:00:00+00:00', 'temperature', 30.0, 16.0, 25.0,
+                 1, '2025-12-31T00:00:00+00:00')
+        newer = STORED_ROW + (42, '2025-12-01T00:00:00+00:00')
+        _, cur = mock_db(fetchall=[older, newer], description=self.SUMMARY_DESCRIPTION)
+
+        r = client.get(f'{self.SUMMARY_URL}?start_date=2025-12-01T00:00:00Z&sensor_id={SENSOR_ID}', headers=auth_headers)
+
+        assert r.status_code == 200
+        body = r.get_json()
+        # Newest group first, whatever order the database returned them in.
+        assert [row['sensor_id'] for row in body] == [SENSOR_ID, 'Other-Sensor']
+        assert body[0]['count'] == 42
+        sql, params = cur.execute.call_args.args
+        assert 'DISTINCT ON (sensor_id, metric)' in sql
+        assert 'WHERE sensor_id = %s AND reading_timestamp >= %s' in sql
+        assert params == (SENSOR_ID, '2025-12-01T00:00:00Z')
+
+    def test_bad_date_returns_400(self, client, auth_headers, mock_db):
+        _, cur = mock_db()
+
+        r = client.get(f'{self.SUMMARY_URL}?end_date=tomorrow', headers=auth_headers)
+
+        assert r.status_code == 400
+        cur.execute.assert_not_called()
+
+    def test_db_error_returns_500(self, client, auth_headers, mocker):
+        mocker.patch('resources.sensor_alert.get_db_connection', side_effect=Exception('db down'))
+
+        assert client.get(self.SUMMARY_URL, headers=auth_headers).status_code == 500

@@ -84,7 +84,7 @@
         "/sensor-alerts": {
             "get": {
                 "tags": ["Sensors"],
-                "summary": "Retrieve sensor alerts",
+                "summary": "Retrieve sensor alerts (readings outside their accepted range), newest reading first. Raised automatically for every incoming reading by sensor_alert_consumer",
                 "parameters": [
                     { "name": "sensor_id", "in": "query", "schema": { "type": "string" } },
                     { "name": "metric", "in": "query", "schema": { "type": "string", "example": "humidity" } },
@@ -111,6 +111,85 @@
                     "201": { "description": "Alert recorded" },
                     "200": { "description": "Alert for this sensor, timestamp and metric already recorded" },
                     "400": { "description": "Invalid input" }
+                }
+            }
+        },
+        "/sensor-alerts/summary": {
+            "get": {
+                "tags": ["Sensors"],
+                "summary": "One row per sensor and metric with alerts in the period: the newest alert, plus count and first_reading_timestamp. Newest first",
+                "parameters": [
+                    { "name": "sensor_id", "in": "query", "schema": { "type": "string" } },
+                    { "name": "start_date", "in": "query", "schema": { "type": "string", "format": "date-time" } },
+                    { "name": "end_date", "in": "query", "schema": { "type": "string", "format": "date-time" } }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Alert summary",
+                        "content": { "application/json": { "schema": { "type": "array", "items": {
+                            "allOf": [
+                                { "$ref": "#/components/schemas/SensorAlert" },
+                                { "type": "object", "properties": {
+                                    "count": { "type": "integer" },
+                                    "first_reading_timestamp": { "type": "string", "format": "date-time" }
+                                } }
+                            ]
+                        } } } }
+                    },
+                    "400": { "description": "Invalid date" }
+                }
+            }
+        },
+        "/sensor-ranges": {
+            "get": {
+                "tags": ["Sensors"],
+                "summary": "Retrieve accepted reading ranges, per sensor and metric",
+                "parameters": [
+                    { "name": "sensor_id", "in": "query", "schema": { "type": "string" } },
+                    { "name": "metric", "in": "query", "schema": { "type": "string", "example": "humidity" } },
+                    { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+                    { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 1000 } }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of ranges",
+                        "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/SensorRange" } } } }
+                    }
+                }
+            }
+        },
+        "/sensor-ranges/{sensor_id}/{metric}": {
+            "parameters": [
+                { "name": "sensor_id", "in": "path", "required": true, "schema": { "type": "string", "example": "TEXTaiLES-Indra-Box-0" } },
+                { "name": "metric", "in": "path", "required": true, "schema": { "type": "string", "enum": ["temperature", "humidity", "uv_intensity", "luminosity", "atmospheric_pressure", "elevation"] } }
+            ],
+            "get": {
+                "tags": ["Sensors"],
+                "summary": "Retrieve the accepted range of one sensor and metric",
+                "responses": {
+                    "200": { "description": "The range", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SensorRange" } } } },
+                    "404": { "description": "No range set" }
+                }
+            },
+            "put": {
+                "tags": ["Sensors"],
+                "summary": "Create or replace the accepted range of one sensor and metric. Applies to readings received from then on",
+                "requestBody": {
+                    "required": true,
+                    "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SensorRangeInput" } } }
+                },
+                "responses": {
+                    "201": { "description": "Range created" },
+                    "200": { "description": "Range updated" },
+                    "400": { "description": "Invalid input" }
+                }
+            },
+            "delete": {
+                "tags": ["Sensors"],
+                "summary": "Remove the accepted range, so this metric of this sensor is no longer checked",
+                "responses": {
+                    "200": { "description": "Range deleted" },
+                    "404": { "description": "No range set" }
                 }
             }
         },
@@ -261,6 +340,24 @@
                     "min_value": { "type": "number", "nullable": true },
                     "max_value": { "type": "number", "nullable": true },
                     "created_at": { "type": "string", "format": "date-time" }
+                }
+            },
+            "SensorRangeInput": {
+                "type": "object",
+                "description": "Either bound may be null for a one-sided limit, but not both",
+                "properties": {
+                    "min_value": { "type": "number", "nullable": true, "example": 40 },
+                    "max_value": { "type": "number", "nullable": true, "example": 60 }
+                }
+            },
+            "SensorRange": {
+                "type": "object",
+                "properties": {
+                    "sensor_id": { "type": "string" },
+                    "metric": { "type": "string" },
+                    "min_value": { "type": "number", "nullable": true },
+                    "max_value": { "type": "number", "nullable": true },
+                    "updated_at": { "type": "string", "format": "date-time" }
                 }
             },
             "AnnotationInput": {
