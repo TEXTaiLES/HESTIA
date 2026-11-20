@@ -126,6 +126,9 @@ class UavPhotoResource(ResourceBase):
             with closing(get_db_connection()) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute(sql, tuple(record[f] for f in FIELDS))
                 row = fetch_one_dict(cur)
+                # closing() only closes the connection; without an explicit commit
+                # psycopg2 rolls the INSERT back on close.
+                conn.commit()
             if row is None:
                 return {'error': f'photo {photo_id} already exists'}, 409
 
