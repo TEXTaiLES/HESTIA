@@ -295,6 +295,37 @@ def run_migrations():
         """)
         logger.info("Migration: multispectral_images table and annotations mask columns ensured.")
 
+        # Acceligence UAV photo metadata — written directly by POST /uav/photos
+        # (NOT via a Kafka JDBC sink) so a duplicate photo_id can return 409.
+        # photo_id must be unique for the INSERT ... ON CONFLICT (photo_id).
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS uav_photos (
+                photo_id          TEXT              PRIMARY KEY,
+                mission_id        TEXT              NOT NULL,
+                drone_id          TEXT              NOT NULL,
+                timestamp_utc     TIMESTAMPTZ       NOT NULL,
+                file_name         TEXT              NOT NULL,
+                lat               DOUBLE PRECISION  NOT NULL,
+                lon               DOUBLE PRECISION  NOT NULL,
+                alt               DOUBLE PRECISION  NOT NULL,
+                rel_alt           DOUBLE PRECISION,
+                roll              DOUBLE PRECISION,
+                pitch             DOUBLE PRECISION,
+                yaw               DOUBLE PRECISION,
+                gimbal_pitch      DOUBLE PRECISION,
+                gimbal_yaw        DOUBLE PRECISION,
+                groundspeed       DOUBLE PRECISION,
+                airspeed          DOUBLE PRECISION,
+                battery_remaining INTEGER,
+                mission_seq       INTEGER,
+                created_at        TIMESTAMPTZ       NOT NULL DEFAULT now()
+            )
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_uav_photos_mission_id ON uav_photos (mission_id)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_uav_photos_drone_id ON uav_photos (drone_id)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_uav_photos_timestamp_utc ON uav_photos (timestamp_utc)")
+        logger.info("Migration: uav_photos table ensured.")
+
         conn.commit()
         cur.close()
         conn.close()

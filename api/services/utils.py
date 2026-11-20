@@ -90,6 +90,10 @@ def _json_safe(value):
 
 
 def row_to_dict(colnames, row):
+    """Tuple rows (default cursor) are zipped against colnames; dict rows
+    (``RealDictCursor``) already carry their column names, so colnames is ignored."""
+    if isinstance(row, dict):
+        return {col: _json_safe(val) for col, val in row.items()}
     return {col: _json_safe(val) for col, val in zip(colnames, row)}
 
 
