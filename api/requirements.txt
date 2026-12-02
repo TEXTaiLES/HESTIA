@@ -21,6 +21,7 @@ Flask==3.1.2
 flask-cors
 Flask-RESTful==0.3.10
 flask-swagger-ui==5.21.0
+gunicorn==23.0.0
 h11==0.16.0
 httpcore==1.0.9
 httpx==0.28.1
