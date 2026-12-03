@@ -10,7 +10,8 @@ from flask_restful import Resource
 from minio.error import S3Error
 
 from middleware.security import require_api_key
-from resources.artifact import ArtifactAggregateResource
+from services.database import get_db_connection
+from services.directus import get_artefact
 from services.storage import MINIO_ARTIFACT_BUCKET, build_public_url, minio_client
 
 
@@ -239,26 +240,38 @@ def _create_scene_content(collaborative: bool = False, models=None) -> dict:
     }
 
 
-def _get_resource_payload(resource_response) -> tuple[dict | None, int]:
-    """Return JSON payload and HTTP status from an internal resource response."""
-    status_code = 200
-    response = resource_response
+def _get_artefact_payload(artefact_id: str) -> dict | None:
+    """Return a Directus artefact and its linked reconstruction."""
+    artefact = get_artefact(artefact_id, "id,title,ThreeD_model_id")
+    if not artefact or not artefact.get("ThreeD_model_id"):
+        return None
 
-    if isinstance(resource_response, tuple):
-        response = resource_response[0]
-        if len(resource_response) > 1:
-            status_code = resource_response[1]
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT * FROM reconstructions WHERE object_id = %s",
+            (artefact["ThreeD_model_id"],),
+        )
+        row = cur.fetchone()
+        reconstruction = dict(zip([d[0] for d in cur.description], row)) if row else None
+        cur.close()
+    finally:
+        conn.close()
 
-    if hasattr(response, "get_json"):
-        return response.get_json(silent=True), status_code
+    if not reconstruction:
+        return None
 
-    return response if isinstance(response, dict) else None, status_code
+    glb_location = reconstruction.get("glb_location") or ""
+    if glb_location.startswith("s3://"):
+        bucket, _, object_name = glb_location[len("s3://"):].partition("/")
+        reconstruction["public_url_glb"] = build_public_url(bucket, object_name)
 
-
-def _get_artifact_payload(artifact_id: str) -> tuple[dict | None, int]:
-    """Return aggregate artifact information from the existing artifact resource."""
-    resource_response = ArtifactAggregateResource().get(artifact_id)
-    return _get_resource_payload(resource_response)
+    return {
+        "artifact": {"title": artefact.get("title") or ""},
+        "reconstructions": [reconstruction],
+        "sensor_readings": [],
+    }
 
 
 def _get_preferred_gltf_file(artifact: dict, reconstructions: list[dict]) -> str:
@@ -445,14 +458,9 @@ class SceneResource(Resource):
                     models=data.get("models"),
                 )
             else:
-                artifact_payload, status_code = _get_artifact_payload(artifact_id)
-                if status_code >= 400:
-                    return (
-                        artifact_payload or {"error": "Failed to retrieve artifact"},
-                        status_code,
-                    )
-                if not artifact_payload or not artifact_payload.get("artifact"):
-                    return {"error": f"Artifact '{artifact_id}' not found"}, 404
+                artifact_payload = _get_artefact_payload(artifact_id)
+                if artifact_payload is None:
+                    return {"error": f"Artefact '{artifact_id}' or its reconstruction not found"}, 404
 
                 content = _create_scene_content_from_artifact(
                     artifact_id=artifact_id,

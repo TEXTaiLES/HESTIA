@@ -104,3 +104,19 @@ def get_artefact_digital_twin_uri(artefact_id: str, collection: str = 'artefacts
     except Exception as e:
         logger.error(f"Directus artefact fetch error: {e}")
     return None
+
+
+def get_artefact(artefact_id: str, fields: str, collection: str = 'artefacts') -> dict | None:
+    token = _get_token()
+    if not token:
+        return None
+    try:
+        resp = requests.get(f"{DIRECTUS_URL}/items/{collection}/{artefact_id}",
+                            headers={"Authorization": f"Bearer {token}"},
+                            params={"fields": fields}, timeout=10)
+        if resp.ok:
+            return resp.json().get('data')
+        logger.error(f"Directus artefact fetch failed ({resp.status_code}): {resp.text}")
+    except Exception as e:
+        logger.error(f"Directus artefact fetch error: {e}")
+    return None
