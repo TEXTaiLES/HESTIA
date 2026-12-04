@@ -19,4 +19,4 @@ COPY . .
 
 EXPOSE 5000
 
-CMD ["python", "api.py"]
+CMD ["sh", "-c", "python scripts/setup_infrastructure.py && exec gunicorn --bind 0.0.0.0:5000 --workers 2 --threads 8 --limit-request-line 8190 --access-logfile - api:app"]
