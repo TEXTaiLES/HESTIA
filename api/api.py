@@ -7,6 +7,7 @@ import logging
 
 # Resources
 from resources.acceligence_uav import UavPhotoResource, UavPhotoItemResource
+from resources.restoration_artefact import RestorationArtefactResource, RestorationArtefactItemResource
 from resources.artifact import ArtifactResource, ArtifactItemResource, ArtifactAggregateResource
 from resources.sensor import SensorReadingResource
 from resources.sensor_alert import SensorAlertResource, SensorAlertSummaryResource
@@ -119,6 +120,8 @@ api.add_resource(MsAnnotationResource, '/api/v1/multispectral/images/<string:ima
 api.add_resource(MsAnnotationPackageResource, '/api/v1/multispectral/images/<string:image_id>/annotation/package')
 api.add_resource(UavPhotoResource, '/uav/photos')
 api.add_resource(UavPhotoItemResource, '/uav/photos/<string:photo_id>')
+api.add_resource(RestorationArtefactResource, '/restoration-artefacts')
+api.add_resource(RestorationArtefactItemResource, '/restoration-artefacts/<string:artefact_id>')
 
 @app.route('/health')
 def health_check():

@@ -326,6 +326,27 @@ def run_migrations():
         cur.execute("CREATE INDEX IF NOT EXISTS idx_uav_photos_timestamp_utc ON uav_photos (timestamp_utc)")
         logger.info("Migration: uav_photos table ensured.")
 
+        # TexRevAIve restoration artefacts; nested sub-objects stored as JSONB.
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS restoration_artefacts (
+                restoration_artefact_id  TEXT         PRIMARY KEY,
+                tool_version             TEXT,
+                title                    TEXT         NOT NULL,
+                description              TEXT,
+                created_by               TEXT         NOT NULL,
+                root_artefact_id         TEXT,
+                primary_image            JSONB        NOT NULL,
+                thumbnail_image          JSONB,
+                associated_media         JSONB,
+                restoration_results      JSONB,
+                created_at               TIMESTAMPTZ  NOT NULL DEFAULT now(),
+                updated_at               TIMESTAMPTZ  NOT NULL DEFAULT now()
+            )
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_restoration_artefacts_created_by ON restoration_artefacts (created_by)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_restoration_artefacts_root_artefact_id ON restoration_artefacts (root_artefact_id)")
+        logger.info("Migration: restoration_artefacts table ensured.")
+
         conn.commit()
         cur.close()
         conn.close()
