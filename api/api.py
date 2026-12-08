@@ -7,7 +7,12 @@ import logging
 
 # Resources
 from resources.acceligence_uav import UavPhotoResource, UavPhotoItemResource
-from resources.restoration_artefact import RestorationArtefactResource, RestorationArtefactItemResource
+from resources.restoration_artefact import (
+    RestorationArtefactResource,
+    RestorationArtefactItemResource,
+    RestorationResultResource,
+    RestorationResultItemResource,
+)
 from resources.artifact import ArtifactResource, ArtifactItemResource, ArtifactAggregateResource
 from resources.sensor import SensorReadingResource
 from resources.sensor_alert import SensorAlertResource, SensorAlertSummaryResource
@@ -122,6 +127,8 @@ api.add_resource(UavPhotoResource, '/uav/photos')
 api.add_resource(UavPhotoItemResource, '/uav/photos/<string:photo_id>')
 api.add_resource(RestorationArtefactResource, '/restoration-artefacts')
 api.add_resource(RestorationArtefactItemResource, '/restoration-artefacts/<string:artefact_id>')
+api.add_resource(RestorationResultResource, '/restoration-artefacts/<string:artefact_id>/results')
+api.add_resource(RestorationResultItemResource, '/restoration-artefacts/<string:artefact_id>/results/<string:result_id>')
 
 @app.route('/health')
 def health_check():

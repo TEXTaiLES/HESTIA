@@ -31,6 +31,7 @@ TOPIC_NEFELE_JOB_CREATED = 'nefele_job_created'
 TOPIC_NEFELE_JOB_MODIFIED = 'nefele_job_modified'
 TOPIC_UAV_PHOTO_CREATED = 'uav_photo_created'
 TOPIC_RESTORATION_ARTEFACT_CREATED = 'restoration_artefact_created'
+TOPIC_RESTORATION_RESULT_CREATED = 'restoration_result_created'
 
 # Clients
 simple_producer = Producer({'bootstrap.servers': KAFKA_BROKER})
