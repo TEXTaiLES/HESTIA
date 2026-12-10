@@ -7,7 +7,7 @@
     },
     "servers": [
         {
-            "url": "http://textailes.athenarc.gr:5000",
+            "url": "https://api.textailes.athenarc.gr",
             "description": "Production Server"
         },
         {
@@ -264,6 +264,72 @@
                 }
             }
         },
+        "/uav/photos": {
+            "get": {
+                "tags": ["Acceligence UAV"],
+                "summary": "List UAV photo records, oldest first",
+                "security": [{ "bearerAuth": [] }],
+                "parameters": [
+                    { "name": "mission_id", "in": "query", "schema": { "type": "string", "example": "uav1_mission3" } },
+                    { "name": "drone_id", "in": "query", "schema": { "type": "string", "example": "uav_01" } },
+                    { "name": "start_date", "in": "query", "description": "Only photos taken at or after this time (compared with timestamp_utc). ISO 8601 with a timezone.", "schema": { "type": "string", "format": "date-time", "example": "2025-12-11T00:00:00Z" } },
+                    { "name": "end_date", "in": "query", "description": "Only photos taken at or before this time (compared with timestamp_utc). ISO 8601 with a timezone.", "schema": { "type": "string", "format": "date-time", "example": "2025-12-12T00:00:00Z" } },
+                    { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1, "minimum": 1 } },
+                    { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 50, "minimum": 1, "maximum": 200 } }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of photo records (empty if none match)",
+                        "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/UavPhoto" } } } }
+                    },
+                    "400": { "description": "page or per_page is not an integer", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+                    "401": { "description": "Missing or wrong API key", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+                    "500": { "description": "Server error, including a start_date or end_date that is not a valid timestamp", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+                }
+            },
+            "post": {
+                "tags": ["Acceligence UAV"],
+                "summary": "Save one UAV photo record",
+                "description": "Checks the record and saves it. Fields not listed in the schema are rejected. After saving, a uav_photo_created message is sent on Kafka.",
+                "security": [{ "bearerAuth": [] }],
+                "requestBody": {
+                    "required": true,
+                    "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UavPhotoInput" } } }
+                },
+                "responses": {
+                    "201": { "description": "Record saved", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UavPhotoCreated" } } } },
+                    "400": {
+                        "description": "Invalid record: empty body, unknown or missing fields, wrong types, values out of range, or timestamp_utc without a timezone",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "Missing required fields: ['lat', 'lon']" } } }
+                    },
+                    "401": { "description": "Missing or wrong API key", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+                    "409": {
+                        "description": "A record with this photo_id already exists. Nothing was changed",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "photo uav1_mission3_00042 already exists" } } }
+                    },
+                    "500": { "description": "Server error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+                }
+            }
+        },
+        "/uav/photos/{photo_id}": {
+            "parameters": [
+                { "name": "photo_id", "in": "path", "required": true, "schema": { "type": "string", "example": "uav1_mission3_00042" } }
+            ],
+            "get": {
+                "tags": ["Acceligence UAV"],
+                "summary": "Retrieve one UAV photo record",
+                "security": [{ "bearerAuth": [] }],
+                "responses": {
+                    "200": { "description": "The photo record", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UavPhoto" } } } },
+                    "401": { "description": "Missing or wrong API key", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+                    "404": {
+                        "description": "No photo with this photo_id",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "photo uav1_mission3_00042 not found" } } }
+                    },
+                    "500": { "description": "Server error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+                }
+            }
+        },
         "/health": {
             "get": {
                 "tags": ["Health"],
@@ -275,7 +341,59 @@
         }
     },
     "components": {
+        "securitySchemes": {
+            "bearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "Send the API key as: Authorization: Bearer <API_KEY>"
+            }
+        },
         "schemas": {
+            "UavPhotoInput": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["photo_id", "mission_id", "drone_id", "timestamp_utc", "file_name", "lat", "lon", "alt"],
+                "properties": {
+                    "photo_id": { "type": "string", "minLength": 1, "description": "Unique ID of the photo", "example": "uav1_mission3_00042" },
+                    "mission_id": { "type": "string", "minLength": 1, "example": "uav1_mission3" },
+                    "drone_id": { "type": "string", "minLength": 1, "example": "uav_01" },
+                    "timestamp_utc": { "type": "string", "format": "date-time", "description": "ISO 8601 timestamp; must include a timezone", "example": "2025-12-11T15:23:45.123Z" },
+                    "file_name": { "type": "string", "minLength": 1, "example": "uav_01_m3_00042.jpg" },
+                    "lat": { "type": "number", "minimum": -90, "maximum": 90, "example": 38.0045477 },
+                    "lon": { "type": "number", "minimum": -180, "maximum": 180, "example": 23.8565786 },
+                    "alt": { "type": "number", "example": 205.31 },
+                    "rel_alt": { "type": "number", "nullable": true, "example": -1.26 },
+                    "roll": { "type": "number", "nullable": true, "example": -0.0381 },
+                    "pitch": { "type": "number", "nullable": true, "example": -0.0114 },
+                    "yaw": { "type": "number", "nullable": true, "example": 0.0354 },
+                    "gimbal_pitch": { "type": "number", "nullable": true, "example": 0.0 },
+                    "gimbal_yaw": { "type": "number", "nullable": true, "example": 2.03 },
+                    "groundspeed": { "type": "number", "nullable": true, "example": 0.5 },
+                    "airspeed": { "type": "number", "nullable": true, "example": 0.0 },
+                    "battery_remaining": { "type": "integer", "nullable": true, "minimum": 0, "maximum": 100, "example": 96 },
+                    "mission_seq": { "type": "integer", "nullable": true, "example": 3 }
+                }
+            },
+            "UavPhoto": {
+                "description": "A saved photo record. Optional fields that were not sent are null.",
+                "allOf": [
+                    { "$ref": "#/components/schemas/UavPhotoInput" },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "created_at": { "type": "string", "format": "date-time", "description": "When HESTIA saved the record" }
+                        }
+                    }
+                ]
+            },
+            "UavPhotoCreated": {
+                "type": "object",
+                "properties": {
+                    "message": { "type": "string", "example": "uav photo created" },
+                    "photo_id": { "type": "string", "example": "uav1_mission3_00042" },
+                    "data": { "$ref": "#/components/schemas/UavPhoto" }
+                }
+            },
             "ArtifactInput": {
                 "type": "object",
                 "required": ["file"],
