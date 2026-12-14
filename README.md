@@ -219,7 +219,7 @@ curl -X POST http://localhost:5000/sensor-readings \
 
 **Public Pages (No Authentication Required):**
 - **Home (`/`)**: Landing page with archive statistics and featured collections
-- **Toolbox (`/archive/toolbox`)**: Directory of TEXTaiLES tools (AmalthAI, THOTH, ZEUSbot, NEPHELE, HESTIA, INDRA) with documentation and repo links
+- **Toolbox (`/archive/toolbox`)**: Directory of TEXTaiLES tools (AmalthAI, THOTH, ZEUSbot, NEPHELE, HESTIA, INDRA, DegraTwin, TexRevAIve, MulAn) with documentation, repo and service links.
 
 **Authenticated Pages (Login Required):**
 - **Collections (`/archive/collections`)**: 
