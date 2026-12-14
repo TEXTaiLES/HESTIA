@@ -49,6 +49,7 @@ export default (router, { services }) => {
 				{ name: 'MulAn', image: 'Logos/Tools/mulan-logo.svg', links: [
 					{ label: 'Documentation', url: 'https://textailes.github.io/mulan-documentation/' },
 					{ label: 'GitHub', url: 'https://github.com/TEXTaiLES/MulAn' },
+					{ label: 'Server', url: 'https://mulan.textailes.athenarc.gr' }
 				]}
 			];
 
