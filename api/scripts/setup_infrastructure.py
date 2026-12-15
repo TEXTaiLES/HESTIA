@@ -259,6 +259,9 @@ def run_migrations():
             )
         """)
         cur.execute("CREATE INDEX IF NOT EXISTS idx_multispectral_images_created_at ON multispectral_images (created_at)")
+        cur.execute("ALTER TABLE multispectral_images ADD COLUMN IF NOT EXISTS artefact_id INTEGER")
+        cur.execute("ALTER TABLE multispectral_images ADD COLUMN IF NOT EXISTS view_label TEXT")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_multispectral_images_artefact_id ON multispectral_images (artefact_id)")
 
         cur.execute("""
             CREATE TABLE IF NOT EXISTS annotations (
