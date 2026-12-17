@@ -112,6 +112,35 @@ export default (router, { services, database }) => {
 				}
 			}
 
+			// Fetch the child artefacts listed in this artefact's 'children_object' field.
+			// The field holds artefact ids as comma-separated text ("8,9") or a JSON array ([8, 9]).
+			let linkedArtefacts = [];
+			if (database) {
+				try {
+					const own = await database('artefacts').where('id', artefact.id).select('*').first();
+					let children = own?.children_object;
+					if (typeof children === 'string') {
+						try { children = JSON.parse(children); } catch { children = children.split(','); }
+					}
+					const childIds = (Array.isArray(children) ? children : [children])
+						.map(id => String(id ?? '').trim())
+						.filter(id => /^\d+$/.test(id) && id !== String(artefact.id));
+
+					if (childIds.length > 0) {
+						const rows = await database('artefacts')
+							.whereIn('id', childIds.map(Number))
+							.select('*')
+							.orderBy('id', 'asc');
+
+						linkedArtefacts = rows
+							.filter(a => isAdmin || a.published)
+							.map(a => ({ id: a.id, title: a.title }));
+					}
+				} catch (err) {
+					console.error('Failed to fetch child artefacts:', err.message);
+				}
+			}
+
 			// Build asset URL — prefer a linked reconstruction GLB, then fall back to uploaded files
 			let modelUrl = '';
 			if (artefact.ThreeD_model_id) {
@@ -169,6 +198,17 @@ ${renderNavbar('collections', true)}
                     <button onclick="window.open('https://thoth.textailes.athenarc.gr/a/thoth/?scene_id=artefact_${artefact.id}&artefact_id=${artefact.id}', '_blank')" class="btn btn-red">
                         <i class="fas fa-edit"></i> Annotate with THOTH
                     </button>
+                    ${linkedArtefacts.length > 0 ? `
+                    <div class="dropdown">
+                        <button class="btn btn-red dropdown-toggle" type="button" id="linkedObjectsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-link"></i> View Child Artefacts (${linkedArtefacts.length})
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-red" aria-labelledby="linkedObjectsDropdown">
+                            ${linkedArtefacts.map(linked => `
+                            <li><a class="dropdown-item" href="/archive/artefacts/${linked.id}" target="_blank" rel="noopener">${linked.title || `Artefact ${linked.id}`}</a></li>`).join('')}
+                        </ul>
+                    </div>
+                    ` : ''}
                     <!-- <button onclick="location.href='#'" class="btn btn-red">
                         <i class="fas fa-magnifying-glass"></i> Button 2
                     </button>

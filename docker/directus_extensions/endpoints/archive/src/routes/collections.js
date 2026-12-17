@@ -52,10 +52,12 @@ export default (router, { services }) => {
 		accountability: null,
 	});
 
-	// Fetches all artefacts from database; non-admins only see published ones.
+	// Fetches top-level artefacts from database (child objects have a parent_object_id and are
+	// reached from their parent's page instead); non-admins only see published ones.
+	const topLevelFilter = { parent_object_id: { _null: true } };
 	const allArtefacts = await artefactsService.readByQuery({
 		fields: ['id', 'title', 'thumbnail', 'use_case', 'collection', 'source', 'time_period'],
-		filter: isAdmin ? {} : { published: { _eq: true } },
+		filter: isAdmin ? topLevelFilter : { _and: [topLevelFilter, { published: { _eq: true } }] },
 		limit: -1
 	});
 

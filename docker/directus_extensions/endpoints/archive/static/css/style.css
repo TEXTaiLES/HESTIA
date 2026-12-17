@@ -1450,6 +1450,27 @@
     border: 1px solid #b37c8b;
   }
 
+  /* Dropdown under a .btn-red: same width, font and pink colour as the button. */
+  .dropdown-menu-red {
+    min-width: 100%;
+    border: 1px solid #b37c8b;
+  }
+
+  .dropdown-menu-red .dropdown-item {
+    color: #b37c8b;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+    text-transform: uppercase;
+    white-space: normal;
+  }
+
+  .dropdown-menu-red .dropdown-item:hover,
+  .dropdown-menu-red .dropdown-item:focus {
+    background-color: #b37c8b;
+    color: #fff;
+  }
+
   .btn-red-border {
     width: 200px;
     border: 1px solid #b37c8b;
