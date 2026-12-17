@@ -29,6 +29,7 @@ from resources.artefact_multispectral import (
     ArtefactMultispectralImageListResource,
     ArtefactMultispectralImageResource,
 )
+from resources.multispectral_preview import MultispectralImagePreviewResource
 from resources.nefele_job import NefeleResource, NefeleJobResource, NefeleClaimResource, NefelePreviewResource, NefeleCancelResource
 from resources.amalthai_dataset import AmalthaiDatasetResource, AmalthaiDatasetItemResource, AmalthaiDatasetArchiveResource
 from resources.amalthai_model import AmalthaiModelResource, AmalthaiModelItemResource, AmalthaiModelWeightsResource, AmalthaiModelConfigResource
@@ -101,6 +102,7 @@ api.add_resource(
     ArtefactMultispectralImageResource,
     '/artefacts/<string:artefact_id>/multispectral-images/<string:image_id>',
 )
+api.add_resource(MultispectralImagePreviewResource, '/multispectral-images/<string:image_id>/preview')
 api.add_resource(NefeleResource, '/nefele')
 api.add_resource(NefeleJobResource, '/nefele/<string:job_id>')
 api.add_resource(NefeleClaimResource, '/nefele/claim')
