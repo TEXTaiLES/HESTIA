@@ -16,6 +16,7 @@ from scripts.convert_schema import (
     textailes_xml_to_json,
 )
 from services.directus import (
+    get_artefact,
     get_artefact_digital_twin_uri,
     set_artefact_digital_twin_uri,
 )
@@ -119,13 +120,17 @@ class EchoesResource(Resource):
 
     def post(self, artifact_id: str):
         """Register `artifact_id` with ECHOES and return the resulting dtUri."""
+        artefact = get_artefact(artifact_id, "id,title,description")
+        if not artefact:
+            return {"error": f"Artefact '{artifact_id}' not found"}, 404
+
         response = requests.post(
             f"{ECHOES_BASE_URL}{ECHOES_REGISTER_ENDPOINT}",
             params={
                 "heritageEntityUri": f"{ECHOES_HERITAGE_ENTITY_BASE_URL}{artifact_id}", # TODO: Ask CH partners about it.
                 "projectUri": ECHOES_PROJECT_URI, # TODO: Check with ECHOES about this value.
-                "name": "Sample TEXTaiLES artefact name", # TODO: Use artefact Title.
-                "description": "Sample TEXTaiLES artefact description", # TODO: Use artefact Description.
+                "name": artefact.get("title") or artifact_id,
+                "description": artefact.get("description") or "",
             },
             headers={
                 "accept": "application/json",
