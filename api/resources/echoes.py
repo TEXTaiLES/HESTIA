@@ -20,6 +20,7 @@ from services.directus import (
     get_artefact_digital_twin_uri,
     set_artefact_digital_twin_uri,
 )
+from services.echoes_xml import artefact_uri
 
 
 logger = logging.getLogger(__name__)
@@ -34,7 +35,6 @@ ECHOES_REGISTER_ENDPOINT = "/hdt/register"
 ECHOES_ENRICH_ENDPOINT   = "/hdt/enrich"
 ECHOES_DOWNLOAD_ENDPOINT = "/hdt/download/file"
 
-ECHOES_HERITAGE_ENTITY_BASE_URL = "https://textailes.athenarc.gr/archive/artefacts/"
 ECHOES_PROJECT_URI = "https://textailes-eccch.eu/"
 ECHOES_TRIPLESTORE_ID = os.environ.get('ECHOES_TRIPLESTORE_ID')
 
@@ -127,7 +127,7 @@ class EchoesResource(Resource):
         response = requests.post(
             f"{ECHOES_BASE_URL}{ECHOES_REGISTER_ENDPOINT}",
             params={
-                "heritageEntityUri": f"{ECHOES_HERITAGE_ENTITY_BASE_URL}{artifact_id}", # TODO: Ask CH partners about it.
+                "heritageEntityUri": artefact_uri(artifact_id), # TODO: Ask CH partners about it.
                 "projectUri": ECHOES_PROJECT_URI, # TODO: Check with ECHOES about this value.
                 "name": artefact.get("title") or artifact_id,
                 "description": artefact.get("description") or "",
