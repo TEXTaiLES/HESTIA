@@ -1,4 +1,4 @@
-import { CSP_POLICY } from '../utils/constants.js';
+import { CSP_POLICY, USE_CASES } from '../utils/constants.js';
 import { userIsAuthenticated, userHasPermission, userIsAdmin } from '../utils/auth.js';
 import { renderLoginPage } from '../templates/login.js';
 import { render401Page } from '../templates/error.js';
@@ -112,34 +112,39 @@ export default (router, { services, database }) => {
 				}
 			}
 
-			// Fetch the child artefacts listed in this artefact's 'children_object' field.
-			// The field holds artefact ids as comma-separated text ("8,9") or a JSON array ([8, 9]).
-			let linkedArtefacts = [];
+			// Parent/child artefacts are linked through the child's 'parent_object_id' field:
+			// children = artefacts whose parent_object_id is this artefact; parent = this artefact's parent_object_id.
+			// Non-admins only see published ones. select('*') keeps the page working where the field does not exist yet.
+			let childArtefacts = [];
+			let parentArtefact = null;
 			if (database) {
 				try {
+					const children = await database('artefacts')
+						.where('parent_object_id', artefact.id)
+						.whereNot('id', artefact.id)
+						.select('*')
+						.orderBy('id', 'asc');
+					childArtefacts = children
+						.filter(a => isAdmin || a.published)
+						.map(a => ({ id: a.id, title: a.title }));
+
 					const own = await database('artefacts').where('id', artefact.id).select('*').first();
-					let children = own?.children_object;
-					if (typeof children === 'string') {
-						try { children = JSON.parse(children); } catch { children = children.split(','); }
-					}
-					const childIds = (Array.isArray(children) ? children : [children])
-						.map(id => String(id ?? '').trim())
-						.filter(id => /^\d+$/.test(id) && id !== String(artefact.id));
-
-					if (childIds.length > 0) {
-						const rows = await database('artefacts')
-							.whereIn('id', childIds.map(Number))
-							.select('*')
-							.orderBy('id', 'asc');
-
-						linkedArtefacts = rows
-							.filter(a => isAdmin || a.published)
-							.map(a => ({ id: a.id, title: a.title }));
+					if (own?.parent_object_id && String(own.parent_object_id) !== String(artefact.id)) {
+						const parent = await database('artefacts').where('id', own.parent_object_id).select('*').first();
+						if (parent && (isAdmin || parent.published)) {
+							parentArtefact = { id: parent.id, title: parent.title, use_case: parent.use_case };
+						}
 					}
 				} catch (err) {
-					console.error('Failed to fetch child artefacts:', err.message);
+					console.error('Failed to fetch parent/child artefacts:', err.message);
 				}
 			}
+
+			// Use case for the breadcrumb: the artefact's own use_case number ("1"), else its parent's,
+			// matched to the Collections use case; shown by name only ("Greek Ancient Textiles").
+			const useCaseNumber = String(artefact.use_case || parentArtefact?.use_case || '').match(/\d+/)?.[0];
+			const useCase = useCaseNumber && USE_CASES.find(uc => uc.key.startsWith(`${useCaseNumber}.`));
+			const useCaseName = useCase ? useCase.label.replace(/^\d+\.\s*/, '') : '';
 
 			// Build asset URL — prefer a linked reconstruction GLB, then fall back to uploaded files
 			let modelUrl = '';
@@ -166,8 +171,10 @@ ${renderNavbar('collections', true)}
         <div class="col-12 col-lg-10">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="https://textailes-eccch.eu/">Home</a></li>
+                    <li class="breadcrumb-item"><a href="/archive">Home</a></li>
                     <li class="breadcrumb-item"><a href="/archive/collections">Collections</a></li>
+                    ${useCaseName ? `<li class="breadcrumb-item"><a href="/archive/collections/use-case-${useCaseNumber}">${useCaseName}</a></li>` : ''}
+                    ${parentArtefact ? `<li class="breadcrumb-item"><a href="/archive/artefacts/${parentArtefact.id}">${parentArtefact.title || `Artefact ${parentArtefact.id}`}</a></li>` : ''}
                     <li class="breadcrumb-item active" aria-current="page">${artefact.title || 'Artefact'}</li>
                 </ol>
             </nav>
@@ -190,31 +197,6 @@ ${renderNavbar('collections', true)}
                      tone-mapping="commerce"
                      style="width:100%; height:100%;">
                    </model-viewer>
-                </div>
-            </div>
-
-            <div class="row mt-4">
-                <div class="col-12 mb-3 d-flex justify-content-end gap-2">
-                    <button onclick="window.open('https://thoth.textailes.athenarc.gr/a/thoth/?scene_id=artefact_${artefact.id}&artefact_id=${artefact.id}', '_blank')" class="btn btn-red">
-                        <i class="fas fa-edit"></i> Annotate with THOTH
-                    </button>
-                    ${linkedArtefacts.length > 0 ? `
-                    <div class="dropdown">
-                        <button class="btn btn-red dropdown-toggle" type="button" id="linkedObjectsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="fas fa-link"></i> View Child Artefacts (${linkedArtefacts.length})
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-red" aria-labelledby="linkedObjectsDropdown">
-                            ${linkedArtefacts.map(linked => `
-                            <li><a class="dropdown-item" href="/archive/artefacts/${linked.id}" target="_blank" rel="noopener">${linked.title || `Artefact ${linked.id}`}</a></li>`).join('')}
-                        </ul>
-                    </div>
-                    ` : ''}
-                    <!-- <button onclick="location.href='#'" class="btn btn-red">
-                        <i class="fas fa-magnifying-glass"></i> Button 2
-                    </button>
-                    <button onclick="location.href='#'" class="btn btn-red">
-                        <i class="fas fa-layer-group"></i> Button 3
-                    </button> -->
                 </div>
             </div>
 
@@ -273,6 +255,34 @@ ${renderNavbar('collections', true)}
                         </a>
                     </div>`;
                     }).join('\n')}
+                </div>
+            </div>
+            ` : ''}
+
+            ${modelUrl || parentArtefact || childArtefacts.length > 0 ? `
+            <!-- Action buttons: shown for every artefact; THOTH only when there is a 3D model -->
+            <div class="row mt-4">
+                <div class="col-12 mb-3 d-flex justify-content-end gap-2">
+                    ${parentArtefact ? `
+                    <!-- Text link styled like "← Back to Collections", pushed to the left of the buttons -->
+                    <a href="/archive/artefacts/${parentArtefact.id}" class="me-auto align-self-center" title="${parentArtefact.title || `Artefact ${parentArtefact.id}`}">← Return to Parent Artefact</a>
+                    ` : ''}
+                    ${modelUrl ? `
+                    <button onclick="window.open('https://thoth.textailes.athenarc.gr/a/thoth/?scene_id=artefact_${artefact.id}&artefact_id=${artefact.id}', '_blank')" class="btn btn-red">
+                        <i class="fas fa-edit"></i> Annotate with THOTH
+                    </button>
+                    ` : ''}
+                    ${childArtefacts.length > 0 ? `
+                    <div class="dropdown">
+                        <button class="btn btn-red-soft dropdown-toggle" type="button" id="childArtefactsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-link"></i> View Child Artefacts (${childArtefacts.length})
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-red" aria-labelledby="childArtefactsDropdown">
+                            ${childArtefacts.map(child => `
+                            <li><a class="dropdown-item" href="/archive/artefacts/${child.id}">${child.title || `Artefact ${child.id}`}</a></li>`).join('')}
+                        </ul>
+                    </div>
+                    ` : ''}
                 </div>
             </div>
             ` : ''}

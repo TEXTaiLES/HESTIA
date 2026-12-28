@@ -1445,9 +1445,23 @@
 
   .btn-red:hover  {
     /*width: 200px;*/
-    background-color: #fff;
+    background-color: #9a6574;
+    color: #fff;
+    border-color: #9a6574;
+  }
+
+  /* Secondary to .btn-red: pale pink with pink text, a deeper pale pink when hovered or open. */
+  .btn-red-soft {
+    background-color: #f3e7eb;
     color: #b37c8b;
-    border: 1px solid #b37c8b;
+    text-transform: uppercase;
+  }
+
+  .btn-red-soft:hover,
+  .btn-red-soft:focus,
+  .btn-red-soft.show {
+    background-color: #e8d3da;
+    color: #9a6574;
   }
 
   /* Dropdown under a .btn-red: same width, font and pink colour as the button. */
