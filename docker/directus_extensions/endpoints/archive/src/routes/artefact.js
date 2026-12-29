@@ -39,43 +39,46 @@ export default (router, { services, database }) => {
 				accountability: null,
 			});
 
+            // Fields shown on the page; also used to read the parent artefact for inherited metadata.
+			const artefactFields = [
+				'id', 'title', 'published', 'gltf_file', 'obj_file', 'ThreeD_model_id', 'robot_scan_id',
+				'obj_files.directus_files_id', // e.g., ["ben-uuid", "ben_ks-uuid"]
+				// Heritage Asset
+				'description', 'date_timespan', 'dimensions', 'owner', 'textile_category',
+				'keywords', 'inventory_number', 'origin',
+				// Digital Asset
+				'digitization_methods', 'digitization_actor', 'resolution',
+				// 1. Conservation — Identification
+				'accession_number', 'reference_name_number', 'material_analyzed',
+				// 1. Conservation — Condition
+				'object_status', 'condition_assessment', 'state_of_preservation', 'type_of_preservation',
+				// 1. Conservation — Preventive conservation
+				'temperature', 'humidity', 'type_of_container', 'mount', 'result',
+				// 1. Conservation — Interventive conservation
+				'yes_no', 'conservation_date', 'cleaning', 'introduction_of_foreign_material', 'specific_foreign_material_introduce',
+				// 2. Analysis — Identification
+				'material_analyzed_analysis',
+				// 2. Analysis — Non-destructive analysis
+				'method_of_analysis', 'type_of_instrument', 'aim', 'result_analysis',
+				// 2. Analysis — Destructive analysis
+				'sample_material', 'area_of_sample_on_object', 'size_of_samples', 'sample_weight', 'method_of_destructive_analysis', 'type_of_destructive_instrument', 'aim_destructive', 'result_destructive',
+				// 3. Documentation — Identification
+				'current_location_doc', 'external_link_doc', 'origin_doc','location_doc', 'provenance_doc',
+				'belongs_to_a_group_doc', 'belongs_to_a_subgroup', 'documented_by', 'date_of_upload_doc',
+				'type_of_object_doc', 'specific_type_of_object', 'maximum_dimensions_doc', 'date_period_doc', 'publication_doc',
+				// 3. Documentation — Technological analysis — Primary structure
+				'material_pr_structure', 'type_of_weave_pr_structure', 'type_of_weave_specification_pr_structure', 'weave_count_pr_structure',
+				'thread_diameter_pr_structure', 'thread_ply_pr_structure', 'thread_twist_pr_structure', 'twist_angle_pr_structure', 'twist_method_pr_structure',
+				'thread_diameter_pr_structure_b', 'thread_ply_pr_structure_b', 'thread_twist_pr_structure_b', 'twist_angle_pr_structure_b', 'twist_method_pr_structure_b',
+				// 3. Documentation — Technological analysis — Decoration
+				'type_of_decoration', 'decorations_specifics', 'decoration_material', 'decoration_thread_diameter', 'decoration_thread_specific',
+				// Legacy fields
+				'creator', 'sensor', 'location', 'source', 'time_period', 'collection', 'use_case'
+			];
+
             // Fetches artefact from database by ID
 			const artefacts = await artefactsService.readByQuery({
-				fields: [
-					'id', 'title', 'published', 'gltf_file', 'obj_file', 'ThreeD_model_id', 'robot_scan_id',
-					'obj_files.directus_files_id', // e.g., ["ben-uuid", "ben_ks-uuid"]
-					// Heritage Asset
-					'description', 'date_timespan', 'dimensions', 'owner', 'textile_category',
-					'keywords', 'inventory_number', 'origin',
-					// Digital Asset
-					'digitization_methods', 'digitization_actor', 'resolution',
-					// 1. Conservation — Identification
-					'accession_number', 'reference_name_number', 'material_analyzed',
-					// 1. Conservation — Condition
-					'object_status', 'condition_assessment', 'state_of_preservation', 'type_of_preservation',
-					// 1. Conservation — Preventive conservation
-					'temperature', 'humidity', 'type_of_container', 'mount', 'result',
-					// 1. Conservation — Interventive conservation
-					'yes_no', 'conservation_date', 'cleaning', 'introduction_of_foreign_material', 'specific_foreign_material_introduce',
-					// 2. Analysis — Identification
-					'material_analyzed_analysis',
-					// 2. Analysis — Non-destructive analysis
-					'method_of_analysis', 'type_of_instrument', 'aim', 'result_analysis',
-					// 2. Analysis — Destructive analysis
-					'sample_material', 'area_of_sample_on_object', 'size_of_samples', 'sample_weight', 'method_of_destructive_analysis', 'type_of_destructive_instrument', 'aim_destructive', 'result_destructive',
-					// 3. Documentation — Identification
-					'current_location_doc', 'external_link_doc', 'origin_doc','location_doc', 'provenance_doc',
-					'belongs_to_a_group_doc', 'belongs_to_a_subgroup', 'documented_by', 'date_of_upload_doc',
-					'type_of_object_doc', 'specific_type_of_object', 'maximum_dimensions_doc', 'date_period_doc', 'publication_doc',
-					// 3. Documentation — Technological analysis — Primary structure
-					'material_pr_structure', 'type_of_weave_pr_structure', 'type_of_weave_specification_pr_structure', 'weave_count_pr_structure',
-					'thread_diameter_pr_structure', 'thread_ply_pr_structure', 'thread_twist_pr_structure', 'twist_angle_pr_structure', 'twist_method_pr_structure',
-					'thread_diameter_pr_structure_b', 'thread_ply_pr_structure_b', 'thread_twist_pr_structure_b', 'twist_angle_pr_structure_b', 'twist_method_pr_structure_b',
-					// 3. Documentation — Technological analysis — Decoration
-					'type_of_decoration', 'decorations_specifics', 'decoration_material', 'decoration_thread_diameter', 'decoration_thread_specific',
-					// Legacy fields
-					'creator', 'sensor', 'location', 'source', 'time_period', 'collection', 'use_case'
-				],
+				fields: artefactFields,
 				filter: { id: { _eq: req.params.id } },
 				limit: 1
 			});
@@ -130,15 +133,41 @@ export default (router, { services, database }) => {
 
 					const own = await database('artefacts').where('id', artefact.id).select('*').first();
 					if (own?.parent_object_id && String(own.parent_object_id) !== String(artefact.id)) {
-						const parent = await database('artefacts').where('id', own.parent_object_id).select('*').first();
+						// Read through Directus with the same fields, so values are formatted like the child's.
+						const [parent] = await artefactsService.readByQuery({
+							fields: artefactFields,
+							filter: { id: { _eq: own.parent_object_id } },
+							limit: 1
+						});
 						if (parent && (isAdmin || parent.published)) {
-							parentArtefact = { id: parent.id, title: parent.title, use_case: parent.use_case };
+							parentArtefact = parent;
 						}
 					}
 				} catch (err) {
 					console.error('Failed to fetch parent/child artefacts:', err.message);
 				}
 			}
+
+			// Metadata inheritance: a child's empty field takes its parent's value. Identity and
+			// 3D/asset fields always stay the child's own. inheritedFields marks values as "(from parent)".
+			const notInherited = new Set([
+				'id', 'title', 'published', 'gltf_file', 'obj_file', 'obj_files', 'ThreeD_model_id', 'robot_scan_id', 'thumbnail'
+			]);
+			const isEmpty = value => value === null || value === undefined
+				|| (typeof value === 'string' && value.trim() === '')
+				|| (Array.isArray(value) && value.length === 0);
+			const inheritedFields = new Set();
+			if (parentArtefact) {
+				for (const field of Object.keys(artefact)) {
+					if (!notInherited.has(field) && isEmpty(artefact[field]) && !isEmpty(parentArtefact[field])) {
+						artefact[field] = parentArtefact[field];
+						inheritedFields.add(field);
+					}
+				}
+			}
+			const fromParent = field => inheritedFields.has(field)
+				? ' <small class="text-muted fst-italic">(from parent)</small>'
+				: '';
 
 			// Use case for the breadcrumb: the artefact's own use_case number ("1"), else its parent's,
 			// matched to the Collections use case; shown by name only ("Greek Ancient Textiles").
@@ -295,31 +324,31 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Title:</dt>
-                                <dd>${artefact.title || 'N/A'}</dd>
+                                <dd>${artefact.title || 'N/A'}${fromParent('title')}</dd>
                                 
                                 <dt class="samewidth">Description:</dt>
-                                <dd>${artefact.description || 'N/A'}</dd>
+                                <dd>${artefact.description || 'N/A'}${fromParent('description')}</dd>
                                 
                                 <dt class="samewidth">Date - Timespan:</dt>
-                                <dd>${artefact.date_timespan || 'N/A'}</dd>
+                                <dd>${artefact.date_timespan || 'N/A'}${fromParent('date_timespan')}</dd>
 
                                 <dt class="samewidth">Dimensions:</dt>
-                                <dd>${artefact.dimensions || 'N/A'}</dd>
+                                <dd>${artefact.dimensions || 'N/A'}${fromParent('dimensions')}</dd>
 
                                 <dt class="samewidth">Heritage Asset Owner:</dt>
-                                <dd>${artefact.owner || 'N/A'}</dd>
+                                <dd>${artefact.owner || 'N/A'}${fromParent('owner')}</dd>
 
                                 <dt class="samewidth">Category of Textile:</dt>
-                                <dd>${artefact.textile_category || 'N/A'}</dd>
+                                <dd>${artefact.textile_category || 'N/A'}${fromParent('textile_category')}</dd>
 
                                 <dt class="samewidth">Keywords:</dt>
-                                <dd>${artefact.keywords || 'N/A'}</dd>
+                                <dd>${artefact.keywords || 'N/A'}${fromParent('keywords')}</dd>
 
                                 <dt class="samewidth">Inventory Number:</dt>
-                                <dd>${artefact.inventory_number || 'N/A'}</dd>
+                                <dd>${artefact.inventory_number || 'N/A'}${fromParent('inventory_number')}</dd>
 
                                 <dt class="samewidth">Origin:</dt>
-                                <dd>${artefact.origin || 'N/A'}</dd>
+                                <dd>${artefact.origin || 'N/A'}${fromParent('origin')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -332,13 +361,13 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Digitization methods:</dt>
-                                <dd>${artefact.digitization_methods || 'N/A'}</dd>
+                                <dd>${artefact.digitization_methods || 'N/A'}${fromParent('digitization_methods')}</dd>
                                 
                                 <dt class="samewidth">Digitization Actor:</dt>
-                                <dd>${artefact.digitization_actor || 'N/A'}</dd>
+                                <dd>${artefact.digitization_actor || 'N/A'}${fromParent('digitization_actor')}</dd>
                                 
                                 <dt class="samewidth">Resolution:</dt>
-                                <dd>${artefact.resolution || 'N/A'}</dd>
+                                <dd>${artefact.resolution || 'N/A'}${fromParent('resolution')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -373,22 +402,22 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Title:</dt>
-                                <dd>${artefact.title || 'N/A'}</dd>
+                                <dd>${artefact.title || 'N/A'}${fromParent('title')}</dd>
 
                                 <dt class="samewidth">ID:</dt>
-                                <dd>${artefact.id || 'N/A'}</dd>
+                                <dd>${artefact.id || 'N/A'}${fromParent('id')}</dd>
 
                                 <dt class="samewidth">Accession Number:</dt>
-                                <dd>${artefact.accession_number || 'N/A'}</dd>
+                                <dd>${artefact.accession_number || 'N/A'}${fromParent('accession_number')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Reference Name/Number:</dt>
-                                <dd>${artefact.reference_name_number || 'N/A'}</dd>
+                                <dd>${artefact.reference_name_number || 'N/A'}${fromParent('reference_name_number')}</dd>
 
                                 <dt class="samewidth">Material Analyzed:</dt>
-                                <dd>${artefact.material_analyzed || 'N/A'}</dd>
+                                <dd>${artefact.material_analyzed || 'N/A'}${fromParent('material_analyzed')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -399,19 +428,19 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Object Status:</dt>
-                                <dd>${artefact.object_status || 'N/A'}</dd>
+                                <dd>${artefact.object_status || 'N/A'}${fromParent('object_status')}</dd>
 
                                 <dt class="samewidth">Condition Assessment:</dt>
-                                <dd>${artefact.condition_assessment || 'N/A'}</dd>
+                                <dd>${artefact.condition_assessment || 'N/A'}${fromParent('condition_assessment')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">State of Preservation:</dt>
-                                <dd>${artefact.state_of_preservation || 'N/A'}</dd>
+                                <dd>${artefact.state_of_preservation || 'N/A'}${fromParent('state_of_preservation')}</dd>
 
                                 <dt class="samewidth">Type of Preservation:</dt>
-                                <dd>${artefact.type_of_preservation || 'N/A'}</dd>
+                                <dd>${artefact.type_of_preservation || 'N/A'}${fromParent('type_of_preservation')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -422,22 +451,22 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Temperature:</dt>
-                                <dd>${artefact.temperature ? artefact.temperature + '°C' : 'N/A'}</dd>
+                                <dd>${artefact.temperature ? artefact.temperature + '°C' : 'N/A'}${fromParent('temperature')}</dd>
 
                                 <dt class="samewidth">Humidity:</dt>
-                                <dd>${artefact.humidity ? artefact.humidity + '% RH' : 'N/A'}</dd>
+                                <dd>${artefact.humidity ? artefact.humidity + '% RH' : 'N/A'}${fromParent('humidity')}</dd>
 
                                 <dt class="samewidth">Type of Container:</dt>
-                                <dd>${artefact.type_of_container || 'N/A'}</dd>
+                                <dd>${artefact.type_of_container || 'N/A'}${fromParent('type_of_container')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Mount:</dt>
-                                <dd>${artefact.mount || 'N/A'}</dd>
+                                <dd>${artefact.mount || 'N/A'}${fromParent('mount')}</dd>
 
                                 <dt class="samewidth">Result:</dt>
-                                <dd>${artefact.result ? `<a href="${artefact.result}" target="_blank">View</a>` : 'N/A'}</dd>
+                                <dd>${artefact.result ? `<a href="${artefact.result}" target="_blank">View</a>` : 'N/A'}${fromParent('result')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -448,22 +477,22 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Interventive Conservation:</dt>
-                                <dd>${artefact.yes_no || 'N/A'}</dd>
+                                <dd>${artefact.yes_no || 'N/A'}${fromParent('yes_no')}</dd>
 
                                 <dt class="samewidth">Conservation Date:</dt>
-                                <dd>${artefact.conservation_date || 'N/A'}</dd>
+                                <dd>${artefact.conservation_date || 'N/A'}${fromParent('conservation_date')}</dd>
 
                                 <dt class="samewidth">Cleaning:</dt>
-                                <dd>${artefact.cleaning === true ? 'Yes' : artefact.cleaning === false ? 'No' : 'N/A'}</dd>
+                                <dd>${artefact.cleaning === true ? 'Yes' : artefact.cleaning === false ? 'No' : 'N/A'}${fromParent('cleaning')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Foreign Material Introduced:</dt>
-                                <dd>${artefact.introduction_of_foreign_material || 'N/A'}</dd>
+                                <dd>${artefact.introduction_of_foreign_material || 'N/A'}${fromParent('introduction_of_foreign_material')}</dd>
 
                                 <dt class="samewidth">Specific Foreign Material:</dt>
-                                <dd>${artefact.specific_foreign_material_introduce || 'N/A'}</dd>
+                                <dd>${artefact.specific_foreign_material_introduce || 'N/A'}${fromParent('specific_foreign_material_introduce')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -481,16 +510,16 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Accession Number:</dt>
-                                <dd>${artefact.accession_number || 'N/A'}</dd>
+                                <dd>${artefact.accession_number || 'N/A'}${fromParent('accession_number')}</dd>
 
                                 <dt class="samewidth">Reference Name/Number:</dt>
-                                <dd>${artefact.reference_name_number || 'N/A'}</dd>
+                                <dd>${artefact.reference_name_number || 'N/A'}${fromParent('reference_name_number')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Material Analyzed:</dt>
-                                <dd>${artefact.material_analyzed_analysis || 'N/A'}</dd>
+                                <dd>${artefact.material_analyzed_analysis || 'N/A'}${fromParent('material_analyzed_analysis')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -501,19 +530,19 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Method of Analysis:</dt>
-                                <dd>${artefact.method_of_analysis || 'N/A'}</dd>
+                                <dd>${artefact.method_of_analysis || 'N/A'}${fromParent('method_of_analysis')}</dd>
 
                                 <dt class="samewidth">Type of Instrument:</dt>
-                                <dd>${artefact.type_of_instrument || 'N/A'}</dd>
+                                <dd>${artefact.type_of_instrument || 'N/A'}${fromParent('type_of_instrument')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Aim:</dt>
-                                <dd>${artefact.aim || 'N/A'}</dd>
+                                <dd>${artefact.aim || 'N/A'}${fromParent('aim')}</dd>
 
                                 <dt class="samewidth">Result:</dt>
-                                <dd>${artefact.result_analysis ? `<a href="${artefact.result_analysis}" target="_blank">View</a>` : 'N/A'}</dd>
+                                <dd>${artefact.result_analysis ? `<a href="${artefact.result_analysis}" target="_blank">View</a>` : 'N/A'}${fromParent('result_analysis')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -524,31 +553,31 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Sample Material:</dt>
-                                <dd>${artefact.sample_material || 'N/A'}</dd>
+                                <dd>${artefact.sample_material || 'N/A'}${fromParent('sample_material')}</dd>
 
                                 <dt class="samewidth">Area of Sample on Object:</dt>
-                                <dd>${artefact.area_of_sample_on_object || 'N/A'}</dd>
+                                <dd>${artefact.area_of_sample_on_object || 'N/A'}${fromParent('area_of_sample_on_object')}</dd>
 
                                 <dt class="samewidth">Size of Samples:</dt>
-                                <dd>${artefact.size_of_samples || 'N/A'}</dd>
+                                <dd>${artefact.size_of_samples || 'N/A'}${fromParent('size_of_samples')}</dd>
 
                                 <dt class="samewidth">Sample Weight:</dt>
-                                <dd>${artefact.sample_weight || 'N/A'}</dd>
+                                <dd>${artefact.sample_weight || 'N/A'}${fromParent('sample_weight')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Method of Analysis:</dt>
-                                <dd>${artefact.method_of_destructive_analysis || 'N/A'}</dd>
+                                <dd>${artefact.method_of_destructive_analysis || 'N/A'}${fromParent('method_of_destructive_analysis')}</dd>
 
                                 <dt class="samewidth">Type of Instrument:</dt>
-                                <dd>${artefact.type_of_destructive_instrument || 'N/A'}</dd>
+                                <dd>${artefact.type_of_destructive_instrument || 'N/A'}${fromParent('type_of_destructive_instrument')}</dd>
 
                                 <dt class="samewidth">Aim:</dt>
-                                <dd>${artefact.aim_destructive || 'N/A'}</dd>
+                                <dd>${artefact.aim_destructive || 'N/A'}${fromParent('aim_destructive')}</dd>
 
                                 <dt class="samewidth">Result:</dt>
-                                <dd>${artefact.result_destructive ? `<a href="${artefact.result_destructive}" target="_blank">View</a>` : 'N/A'}</dd>
+                                <dd>${artefact.result_destructive ? `<a href="${artefact.result_destructive}" target="_blank">View</a>` : 'N/A'}${fromParent('result_destructive')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -566,52 +595,52 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Accession Number:</dt>
-                                <dd>${artefact.accession_number || 'N/A'}</dd>
+                                <dd>${artefact.accession_number || 'N/A'}${fromParent('accession_number')}</dd>
 
                                 <dt class="samewidth">Reference Name/Number:</dt>
-                                <dd>${artefact.reference_name_number || 'N/A'}</dd>
+                                <dd>${artefact.reference_name_number || 'N/A'}${fromParent('reference_name_number')}</dd>
 
                                 <dt class="samewidth">Current Location:</dt>
-                                <dd>${artefact.current_location_doc || 'N/A'}</dd>
+                                <dd>${artefact.current_location_doc || 'N/A'}${fromParent('current_location_doc')}</dd>
 
                                 <dt class="samewidth">External Link:</dt>
-                                <dd>${artefact.external_link_doc ? `<a href="${artefact.external_link_doc}" target="_blank">${artefact.external_link_doc}</a>` : 'N/A'}</dd>
+                                <dd>${artefact.external_link_doc ? `<a href="${artefact.external_link_doc}" target="_blank">${artefact.external_link_doc}</a>` : 'N/A'}${fromParent('external_link_doc')}</dd>
 
                                 <dt class="samewidth">Origin:</dt>
-                                <dd>${artefact.origin_doc || 'N/A'}</dd>
+                                <dd>${artefact.origin_doc || 'N/A'}${fromParent('origin_doc')}</dd>
 
                                 <dt class="samewidth">Location:</dt>
-                                <dd>${artefact.location_doc || 'N/A'}</dd>
+                                <dd>${artefact.location_doc || 'N/A'}${fromParent('location_doc')}</dd>
 
                                 <dt class="samewidth">Provenance:</dt>
-                                <dd>${artefact.provenance_doc || 'N/A'}</dd>
+                                <dd>${artefact.provenance_doc || 'N/A'}${fromParent('provenance_doc')}</dd>
 
                                 <dt class="samewidth">Group:</dt>
-                                <dd>${artefact.belongs_to_a_group_doc || 'N/A'}</dd>
+                                <dd>${artefact.belongs_to_a_group_doc || 'N/A'}${fromParent('belongs_to_a_group_doc')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Subgroup:</dt>
-                                <dd>${artefact.belongs_to_a_subgroup || 'N/A'}</dd>
+                                <dd>${artefact.belongs_to_a_subgroup || 'N/A'}${fromParent('belongs_to_a_subgroup')}</dd>
 
                                 <dt class="samewidth">Documented By:</dt>
-                                <dd>${artefact.documented_by || 'N/A'}</dd>
+                                <dd>${artefact.documented_by || 'N/A'}${fromParent('documented_by')}</dd>
 
                                 <dt class="samewidth">Date of Upload:</dt>
-                                <dd>${artefact.date_of_upload_doc || 'N/A'}</dd>
+                                <dd>${artefact.date_of_upload_doc || 'N/A'}${fromParent('date_of_upload_doc')}</dd>
 
                                 <dt class="samewidth">Type of Object:</dt>
-                                <dd>${artefact.type_of_object_doc || 'N/A'}</dd>
+                                <dd>${artefact.type_of_object_doc || 'N/A'}${fromParent('type_of_object_doc')}</dd>
 
                                 <dt class="samewidth">Specific Type of Object:</dt>
-                                <dd>${artefact.specific_type_of_object || 'N/A'}</dd>
+                                <dd>${artefact.specific_type_of_object || 'N/A'}${fromParent('specific_type_of_object')}</dd>
 
                                 <dt class="samewidth">Maximum Dimensions:</dt>
-                                <dd>${artefact.maximum_dimensions_doc || 'N/A'}</dd>
+                                <dd>${artefact.maximum_dimensions_doc || 'N/A'}${fromParent('maximum_dimensions_doc')}</dd>
 
                                 <dt class="samewidth">Date - Period:</dt>
-                                <dd>${artefact.date_period_doc || 'N/A'}</dd>
+                                <dd>${artefact.date_period_doc || 'N/A'}${fromParent('date_period_doc')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -619,7 +648,7 @@ ${renderNavbar('collections', true)}
                         <div class="col-12">
                             <dl>
                                 <dt class="samewidth">Publication:</dt>
-                                <dd style="white-space: pre-wrap;">${artefact.publication_doc || 'N/A'}</dd>
+                                <dd style="white-space: pre-wrap;">${artefact.publication_doc || 'N/A'}${fromParent('publication_doc')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -633,52 +662,52 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Material:</dt>
-                                <dd>${artefact.material_pr_structure || 'N/A'}</dd>
+                                <dd>${artefact.material_pr_structure || 'N/A'}${fromParent('material_pr_structure')}</dd>
 
                                 <dt class="samewidth">Type of Weave:</dt>
-                                <dd>${artefact.type_of_weave_pr_structure || 'N/A'}</dd>
+                                <dd>${artefact.type_of_weave_pr_structure || 'N/A'}${fromParent('type_of_weave_pr_structure')}</dd>
 
                                 <dt class="samewidth">Type of Weave Specification:</dt>
-                                <dd>${artefact.type_of_weave_specification_pr_structure || 'N/A'}</dd>
+                                <dd>${artefact.type_of_weave_specification_pr_structure || 'N/A'}${fromParent('type_of_weave_specification_pr_structure')}</dd>
 
                                 <dt class="samewidth">Weave Count:</dt>
-                                <dd>${artefact.weave_count_pr_structure || 'N/A'}</dd>
+                                <dd>${artefact.weave_count_pr_structure || 'N/A'}${fromParent('weave_count_pr_structure')}</dd>
                             </dl>
                             <p class="mb-1"><strong>Thread A</strong></p>
                             <dl>
                                 <dt class="samewidth">Diameter:</dt>
-                                <dd>${artefact.thread_diameter_pr_structure || 'N/A'}</dd>
+                                <dd>${artefact.thread_diameter_pr_structure || 'N/A'}${fromParent('thread_diameter_pr_structure')}</dd>
 
                                 <dt class="samewidth">Ply:</dt>
-                                <dd>${artefact.thread_ply_pr_structure || 'N/A'}</dd>
+                                <dd>${artefact.thread_ply_pr_structure || 'N/A'}${fromParent('thread_ply_pr_structure')}</dd>
 
                                 <dt class="samewidth">Twist:</dt>
-                                <dd>${artefact.thread_twist_pr_structure || 'N/A'}</dd>
+                                <dd>${artefact.thread_twist_pr_structure || 'N/A'}${fromParent('thread_twist_pr_structure')}</dd>
 
                                 <dt class="samewidth">Twist Angle:</dt>
-                                <dd>${artefact.twist_angle_pr_structure || 'N/A'}</dd>
+                                <dd>${artefact.twist_angle_pr_structure || 'N/A'}${fromParent('twist_angle_pr_structure')}</dd>
 
                                 <dt class="samewidth">Twist Method:</dt>
-                                <dd>${artefact.twist_method_pr_structure || 'N/A'}</dd>
+                                <dd>${artefact.twist_method_pr_structure || 'N/A'}${fromParent('twist_method_pr_structure')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <p class="mb-1"><strong>Thread B</strong></p>
                             <dl>
                                 <dt class="samewidth">Diameter:</dt>
-                                <dd>${artefact.thread_diameter_pr_structure_b || 'N/A'}</dd>
+                                <dd>${artefact.thread_diameter_pr_structure_b || 'N/A'}${fromParent('thread_diameter_pr_structure_b')}</dd>
 
                                 <dt class="samewidth">Ply:</dt>
-                                <dd>${artefact.thread_ply_pr_structure_b || 'N/A'}</dd>
+                                <dd>${artefact.thread_ply_pr_structure_b || 'N/A'}${fromParent('thread_ply_pr_structure_b')}</dd>
 
                                 <dt class="samewidth">Twist:</dt>
-                                <dd>${artefact.thread_twist_pr_structure_b || 'N/A'}</dd>
+                                <dd>${artefact.thread_twist_pr_structure_b || 'N/A'}${fromParent('thread_twist_pr_structure_b')}</dd>
 
                                 <dt class="samewidth">Twist Angle:</dt>
-                                <dd>${artefact.twist_angle_pr_structure_b || 'N/A'}</dd>
+                                <dd>${artefact.twist_angle_pr_structure_b || 'N/A'}${fromParent('twist_angle_pr_structure_b')}</dd>
 
                                 <dt class="samewidth">Twist Method:</dt>
-                                <dd>${artefact.twist_method_pr_structure_b || 'N/A'}</dd>
+                                <dd>${artefact.twist_method_pr_structure_b || 'N/A'}${fromParent('twist_method_pr_structure_b')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -689,22 +718,22 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Type of Decoration:</dt>
-                                <dd>${artefact.type_of_decoration || 'N/A'}</dd>
+                                <dd>${artefact.type_of_decoration || 'N/A'}${fromParent('type_of_decoration')}</dd>
 
                                 <dt class="samewidth">Decoration Specifics:</dt>
-                                <dd>${artefact.decorations_specifics || 'N/A'}</dd>
+                                <dd>${artefact.decorations_specifics || 'N/A'}${fromParent('decorations_specifics')}</dd>
 
                                 <dt class="samewidth">Decoration Material:</dt>
-                                <dd>${artefact.decoration_material || 'N/A'}</dd>
+                                <dd>${artefact.decoration_material || 'N/A'}${fromParent('decoration_material')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Decoration Thread Diameter:</dt>
-                                <dd>${artefact.decoration_thread_diameter || 'N/A'}</dd>
+                                <dd>${artefact.decoration_thread_diameter || 'N/A'}${fromParent('decoration_thread_diameter')}</dd>
 
                                 <dt class="samewidth">Decoration Thread Specific:</dt>
-                                <dd>${artefact.decoration_thread_specific || 'N/A'}</dd>
+                                <dd>${artefact.decoration_thread_specific || 'N/A'}${fromParent('decoration_thread_specific')}</dd>
                             </dl>
                         </div>
                     </div>
@@ -717,25 +746,25 @@ ${renderNavbar('collections', true)}
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Use Case:</dt>
-                                <dd>${artefact.use_case || 'N/A'}</dd>
+                                <dd>${artefact.use_case || 'N/A'}${fromParent('use_case')}</dd>
 
                                 <dt class="samewidth">Collection:</dt>
-                                <dd>${artefact.collection || 'N/A'}</dd>
+                                <dd>${artefact.collection || 'N/A'}${fromParent('collection')}</dd>
 
                                 <dt class="samewidth">Time Period:</dt>
-                                <dd>${artefact.time_period || 'N/A'}</dd>
+                                <dd>${artefact.time_period || 'N/A'}${fromParent('time_period')}</dd>
                             </dl>
                         </div>
                         <div class="col-md-6">
                             <dl>
                                 <dt class="samewidth">Creator:</dt>
-                                <dd>${artefact.creator || 'N/A'}</dd>
+                                <dd>${artefact.creator || 'N/A'}${fromParent('creator')}</dd>
 
                                 <dt class="samewidth">Sensor:</dt>
-                                <dd>${artefact.sensor || 'N/A'}</dd>
+                                <dd>${artefact.sensor || 'N/A'}${fromParent('sensor')}</dd>
 
                                 <dt class="samewidth">Location:</dt>
-                                <dd>${artefact.location || 'N/A'}</dd>
+                                <dd>${artefact.location || 'N/A'}${fromParent('location')}</dd>
                             </dl>
                         </div>
                     </div>
